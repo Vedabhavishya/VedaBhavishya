@@ -33,7 +33,7 @@ export function getSeedData() {
       "github": "https://github.com/Vedabhavishya",
       "githubIsPlaceholder": false
     },
-    "contactFormEndpoint": "",
+    "contactFormEndpoint": "9f4e04ec-8f45-4819-8f8d-8b9b63731226",
     "resumeIsCustom": true,
     "resumeUpdatedAt": "2026-12-30T08:16:01.495Z",
     "resumeSize": 56826

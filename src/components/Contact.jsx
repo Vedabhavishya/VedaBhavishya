@@ -97,23 +97,32 @@ export default function Contact() {
 
     setErrors({});
 
+    const rawEndpoint = (PROFILE.contactFormEndpoint || '').trim();
+    const isUuidKey =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        rawEndpoint
+      );
+    const isWeb3Forms =
+      isUuidKey || rawEndpoint.includes('api.web3forms.com');
+    const hasCustomUrl = Boolean(rawEndpoint) && !isUuidKey;
     const recipientEmail = (PROFILE.socials.email || '').trim();
-    const hasCustomEndpoint = Boolean((PROFILE.contactFormEndpoint || '').trim());
     const hasRealEmail =
       Boolean(recipientEmail) && recipientEmail !== 'your.email@example.com';
 
-    // Never simulate a successful submission if neither a custom endpoint nor a real recipient email is set.
-    if (!hasCustomEndpoint && !hasRealEmail) {
+    // Never simulate a successful submission if no real form destination is configured.
+    if (!isWeb3Forms && !hasCustomUrl && !hasRealEmail) {
       setStatus('unconfigured');
       setFeedback(
-        'Please set your real email address in Admin Panel → Contact & Social Links (or configure VITE_CONTACT_FORM_ENDPOINT) before submitting.'
+        'Please set your real email address or Web3Forms key in Admin Panel → Contact & Social Links before submitting.'
       );
       return;
     }
 
-    const endpoint = hasCustomEndpoint
-      ? PROFILE.contactFormEndpoint.trim()
-      : `https://formsubmit.co/ajax/${encodeURIComponent(recipientEmail)}`;
+    const endpoint = isWeb3Forms
+      ? 'https://api.web3forms.com/submit'
+      : hasCustomUrl
+        ? rawEndpoint
+        : `https://formsubmit.co/ajax/${encodeURIComponent(recipientEmail)}`;
 
     setStatus('submitting');
     setFeedback('');
@@ -121,25 +130,37 @@ export default function Contact() {
     const slowTimer = setTimeout(() => setSlowSubmit(true), 2500);
 
     try {
-      const payload = hasCustomEndpoint
+      const payload = isWeb3Forms
         ? {
+            access_key: isUuidKey
+              ? rawEndpoint
+              : '9f4e04ec-8f45-4819-8f8d-8b9b63731226',
+            from_name: `${PROFILE.fullName} Portfolio`,
             name: form.fullName.trim(),
             email: form.email.trim(),
             phone: form.phone.trim() || 'Not provided',
-            subject: form.subject.trim(),
+            subject: `[Portfolio] ${form.subject.trim()}`,
             message: form.message.trim(),
           }
-        : {
-            name: form.fullName.trim(),
-            email: form.email.trim(),
-            phone: form.phone.trim() || 'Not provided',
-            _replyto: form.email.trim(),
-            _subject: `[Portfolio] ${form.subject.trim()}`,
-            subject: form.subject.trim(),
-            message: form.message.trim(),
-            _template: 'table',
-            _captcha: 'false',
-          };
+        : hasCustomUrl
+          ? {
+              name: form.fullName.trim(),
+              email: form.email.trim(),
+              phone: form.phone.trim() || 'Not provided',
+              subject: form.subject.trim(),
+              message: form.message.trim(),
+            }
+          : {
+              name: form.fullName.trim(),
+              email: form.email.trim(),
+              phone: form.phone.trim() || 'Not provided',
+              _replyto: form.email.trim(),
+              _subject: `[Portfolio] ${form.subject.trim()}`,
+              subject: form.subject.trim(),
+              message: form.message.trim(),
+              _template: 'table',
+              _captcha: 'false',
+            };
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 25000);
@@ -161,10 +182,12 @@ export default function Contact() {
 
       const data = await response.json().catch(() => null);
 
-      const formSubmitFailed =
-        !hasCustomEndpoint && data && (data.success === 'false' || data.success === false);
+      const apiFailed =
+        (isWeb3Forms || !hasCustomUrl) &&
+        data &&
+        (data.success === 'false' || data.success === false);
 
-      if (!response.ok || formSubmitFailed) {
+      if (!response.ok || apiFailed) {
         throw new Error(
           data?.error ||
             data?.message ||
@@ -174,7 +197,8 @@ export default function Contact() {
 
       setStatus('success');
       setFeedback(
-        !hasCustomEndpoint &&
+        !isWeb3Forms &&
+          !hasCustomUrl &&
           typeof data?.message === 'string' &&
           data.message.toLowerCase().includes('activation')
           ? `Almost done! A one-time activation link was sent to ${recipientEmail}. Click it to start receiving form messages.`

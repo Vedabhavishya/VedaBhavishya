@@ -143,11 +143,11 @@ export default function ContactAdmin({ notify }) {
 
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
             <Field
-              label="Custom Form Endpoint (Optional Override)"
-              hint="Leave empty to automatically deliver form messages to the Email Address above via FormSubmit (requires one-time email activation). Or paste a Formspree / Web3Forms URL here."
+              label="Form Delivery Endpoint / Web3Forms Access Key"
+              hint="Paste a Web3Forms Access Key (for instant <1s email delivery) or a Formspree endpoint URL (https://formspree.io/f/...)."
             >
               <Input
-                placeholder="https://formspree.io/f/..."
+                placeholder="Web3Forms key or https://formspree.io/f/..."
                 value={form.contactFormEndpoint}
                 onChange={(e) =>
                   setForm({ ...form, contactFormEndpoint: e.target.value })

@@ -138,14 +138,23 @@ export default function Contact() {
             _captcha: 'false',
           };
 
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       const data = await response.json().catch(() => null);
 
@@ -172,8 +181,10 @@ export default function Contact() {
     } catch (err) {
       setStatus('error');
       setFeedback(
-        err?.message ||
-          'Something went wrong while sending your message. Please try again or reach out via email directly.'
+        err?.name === 'AbortError'
+          ? 'The email service took too long to respond (timed out after 12s). Please try again, switch to a Formspree endpoint in Admin Panel, or use the email button below.'
+          : err?.message ||
+              'Something went wrong while sending your message. Please try again or reach out via email directly.'
       );
     }
   };

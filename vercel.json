@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api/|uploads/|images/|assets/|favicon\\.svg|Veda_Bhavishya_Gudivaka_Resume\\.pdf).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

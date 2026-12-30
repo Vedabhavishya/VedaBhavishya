@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiUrl, resolveAssetUrl } from '../lib/api';
 import {
   ABOUT,
   CERTIFICATIONS,
@@ -8,6 +9,19 @@ import {
   PROJECTS,
   SKILL_CATEGORIES,
 } from '../data/portfolio';
+
+function normalizeServerData(serverData) {
+  if (!serverData || typeof serverData !== 'object') return serverData;
+  const profile = serverData.profile || {};
+  return {
+    ...serverData,
+    profile: {
+      ...profile,
+      heroVisual: resolveAssetUrl(profile.heroVisual),
+      resumeUrl: resolveAssetUrl(profile.resumeUrl),
+    },
+  };
+}
 
 export const LEGACY_LOCALSTORAGE_KEY = 'vb_portfolio_data_v1';
 const TOKEN_KEY = 'vb_admin_token_v1';
@@ -136,8 +150,8 @@ export function PortfolioProvider({ children }) {
     async function bootstrap() {
       try {
         const [portfolioRes, authRes] = await Promise.all([
-          fetch('/api/portfolio', { credentials: 'include' }),
-          fetch('/api/auth/me', {
+          fetch(apiUrl('/api/portfolio'), { credentials: 'include' }),
+          fetch(apiUrl('/api/auth/me'), {
             credentials: 'include',
             headers: getAuthHeaders(),
           }),
@@ -147,7 +161,7 @@ export function PortfolioProvider({ children }) {
 
         if (portfolioRes.ok) {
           const serverData = await portfolioRes.json();
-          setData(serverData);
+          setData(normalizeServerData(serverData));
           setServerConnected(true);
         }
 
@@ -171,10 +185,10 @@ export function PortfolioProvider({ children }) {
 
   const refreshPortfolio = useCallback(async () => {
     try {
-      const res = await fetch('/api/portfolio', { credentials: 'include' });
+      const res = await fetch(apiUrl('/api/portfolio'), { credentials: 'include' });
       if (res.ok) {
         const serverData = await res.json();
-        setData(serverData);
+        setData(normalizeServerData(serverData));
         setServerConnected(true);
       }
     } catch {
@@ -191,7 +205,7 @@ export function PortfolioProvider({ children }) {
           : nextValueOrUpdater;
 
       try {
-        const res = await fetch(`/api/portfolio/${encodeURIComponent(sectionKey)}`, {
+        const res = await fetch(apiUrl(`/api/portfolio/${encodeURIComponent(sectionKey)}`), {
           method: 'PUT',
           credentials: 'include',
           headers: {
@@ -210,7 +224,7 @@ export function PortfolioProvider({ children }) {
           };
         }
 
-        if (payload?.data) setData(payload.data);
+        if (payload?.data) setData(normalizeServerData(payload.data));
         else setData((prev) => ({ ...prev, [sectionKey]: nextSection }));
         return { ok: true };
       } catch {
@@ -227,7 +241,7 @@ export function PortfolioProvider({ children }) {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload/resume', {
+      const res = await fetch(apiUrl('/api/upload/resume'), {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),
@@ -238,7 +252,7 @@ export function PortfolioProvider({ children }) {
         if (res.status === 401) setIsAuthenticated(false);
         return { ok: false, error: payload?.error || 'Resume upload failed.' };
       }
-      if (payload?.data) setData(payload.data);
+      if (payload?.data) setData(normalizeServerData(payload.data));
       return { ok: true, profile: payload?.profile };
     } catch {
       return { ok: false, error: 'Could not reach the database server.' };
@@ -247,7 +261,7 @@ export function PortfolioProvider({ children }) {
 
   const restoreDefaultResume = useCallback(async () => {
     try {
-      const res = await fetch('/api/upload/resume', {
+      const res = await fetch(apiUrl('/api/upload/resume'), {
         method: 'DELETE',
         credentials: 'include',
         headers: getAuthHeaders(),
@@ -257,7 +271,7 @@ export function PortfolioProvider({ children }) {
         if (res.status === 401) setIsAuthenticated(false);
         return { ok: false, error: payload?.error || 'Failed to restore resume.' };
       }
-      if (payload?.data) setData(payload.data);
+      if (payload?.data) setData(normalizeServerData(payload.data));
       return { ok: true };
     } catch {
       return { ok: false, error: 'Could not reach the database server.' };
@@ -268,7 +282,7 @@ export function PortfolioProvider({ children }) {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload/photo', {
+      const res = await fetch(apiUrl('/api/upload/photo'), {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),
@@ -279,8 +293,11 @@ export function PortfolioProvider({ children }) {
         if (res.status === 401) setIsAuthenticated(false);
         return { ok: false, error: payload?.error || 'Photo upload failed.' };
       }
-      if (payload?.data) setData(payload.data);
-      return { ok: true, heroVisual: payload?.profile?.heroVisual || '' };
+      if (payload?.data) setData(normalizeServerData(payload.data));
+      return {
+        ok: true,
+        heroVisual: resolveAssetUrl(payload?.profile?.heroVisual || ''),
+      };
     } catch {
       return { ok: false, error: 'Could not reach the database server.' };
     }
@@ -291,7 +308,7 @@ export function PortfolioProvider({ children }) {
       const raw = window.localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
       if (!raw) return { ok: false, error: 'No browser data found.' };
       const parsed = JSON.parse(raw);
-      const res = await fetch('/api/portfolio/import', {
+      const res = await fetch(apiUrl('/api/portfolio/import'), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -304,7 +321,7 @@ export function PortfolioProvider({ children }) {
       if (!res.ok) {
         return { ok: false, error: payload?.error || 'Import failed.' };
       }
-      if (payload?.data) setData(payload.data);
+      if (payload?.data) setData(normalizeServerData(payload.data));
       window.localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
       setHasLegacyLocalData(false);
       return { ok: true };
@@ -319,7 +336,7 @@ export function PortfolioProvider({ children }) {
 
   const resetAllData = useCallback(async () => {
     try {
-      const res = await fetch('/api/portfolio/reset', {
+      const res = await fetch(apiUrl('/api/portfolio/reset'), {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),
@@ -329,7 +346,7 @@ export function PortfolioProvider({ children }) {
         if (res.status === 401) setIsAuthenticated(false);
         return { ok: false, error: payload?.error || 'Reset failed.' };
       }
-      if (payload?.data) setData(payload.data);
+      if (payload?.data) setData(normalizeServerData(payload.data));
       return { ok: true };
     } catch {
       return { ok: false, error: 'Could not reach the database server.' };
@@ -338,7 +355,7 @@ export function PortfolioProvider({ children }) {
 
   const login = useCallback(async (username, password) => {
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -378,7 +395,7 @@ export function PortfolioProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', {
+      await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),

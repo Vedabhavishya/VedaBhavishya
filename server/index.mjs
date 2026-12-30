@@ -26,10 +26,32 @@ await initDatabase();
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
+const ALLOWED_ORIGINS = [
+  'https://veda-bhavishya.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
+  ...(process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(',').map((o) => o.trim()).filter(Boolean)
+    : []),
+];
+
 app.use(
   cors({
-    origin: true,
+    origin(origin, callback) {
+      // Allow same-origin / server-to-server requests (no Origin header)
+      if (!origin) return callback(null, true);
+      if (
+        ALLOWED_ORIGINS.includes(origin) ||
+        origin.endsWith('.vercel.app')
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
@@ -68,14 +90,15 @@ function requireAdmin(req, res, next) {
 function setSessionCookie(res, token, expiresAt) {
   const maxAgeSec = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
   const isProd = process.env.NODE_ENV === 'production';
+  const secureCookie = isProd && process.env.COOKIE_SECURE !== 'false';
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     `Path=/`,
     `HttpOnly`,
-    `SameSite=Lax`,
+    `SameSite=${secureCookie ? 'None' : 'Lax'}`,
     `Max-Age=${maxAgeSec}`,
   ];
-  if (isProd && process.env.COOKIE_SECURE !== 'false') {
+  if (secureCookie) {
     parts.push('Secure');
   }
   res.setHeader('Set-Cookie', parts.join('; '));

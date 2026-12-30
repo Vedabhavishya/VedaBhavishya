@@ -9,8 +9,8 @@ import {
   SKILL_CATEGORIES,
 } from '../data/portfolio';
 
-export const PORTFOLIO_STORAGE_KEY = 'vb_portfolio_data_v1';
-export const ADMIN_SESSION_KEY = 'vb_admin_auth_v1';
+export const LEGACY_LOCALSTORAGE_KEY = 'vb_portfolio_data_v1';
+const TOKEN_KEY = 'vb_admin_token_v1';
 
 const AUTO_STAT_LABELS = new Set([
   'b.tech cgpa',
@@ -63,12 +63,6 @@ export function isAutoStatLabel(label) {
   return AUTO_STAT_LABELS.has(String(label || '').trim().toLowerCase());
 }
 
-// Lightweight personal-use credentials (frontend-only; NOT production security).
-export const ADMIN_CREDENTIALS = {
-  username: 'admin',
-  password: 'Veda@2006',
-};
-
 export function getDefaultPortfolioData() {
   return {
     profile: {
@@ -108,174 +102,309 @@ export function getDefaultPortfolioData() {
   };
 }
 
-/**
- * Safely merges saved localStorage data with defaults so missing keys
- * or accidental partial shapes never erase default portfolio content.
- */
-function mergeWithDefaults(saved) {
-  const defaults = getDefaultPortfolioData();
-  if (!saved || typeof saved !== 'object') return defaults;
-
-  const savedProfile = saved.profile && typeof saved.profile === 'object' ? saved.profile : {};
-  const savedAbout = saved.about && typeof saved.about === 'object' ? saved.about : {};
-
-  return {
-    profile: {
-      ...defaults.profile,
-      ...savedProfile,
-      socials: {
-        ...defaults.profile.socials,
-        ...(savedProfile.socials && typeof savedProfile.socials === 'object'
-          ? savedProfile.socials
-          : {}),
-      },
-      rotatingRoles:
-        Array.isArray(savedProfile.rotatingRoles) && savedProfile.rotatingRoles.length > 0
-          ? savedProfile.rotatingRoles
-          : defaults.profile.rotatingRoles,
-      resumeUrl: savedProfile.resumeUrl || defaults.profile.resumeUrl,
-      resumeFileName: savedProfile.resumeFileName || defaults.profile.resumeFileName,
-    },
-    about: {
-      ...defaults.about,
-      ...savedAbout,
-      paragraphs:
-        Array.isArray(savedAbout.paragraphs) && savedAbout.paragraphs.length > 0
-          ? savedAbout.paragraphs
-          : defaults.about.paragraphs,
-      highlights:
-        Array.isArray(savedAbout.highlights) && savedAbout.highlights.length > 0
-          ? savedAbout.highlights
-          : defaults.about.highlights,
-      snapshotStats:
-        Array.isArray(savedAbout.snapshotStats) && savedAbout.snapshotStats.length > 0
-          ? savedAbout.snapshotStats
-          : defaults.about.snapshotStats,
-    },
-    skills: Array.isArray(saved.skills) ? saved.skills : defaults.skills,
-    experiences: Array.isArray(saved.experiences)
-      ? saved.experiences
-      : defaults.experiences,
-    projects: Array.isArray(saved.projects) ? saved.projects : defaults.projects,
-    education: Array.isArray(saved.education) ? saved.education : defaults.education,
-    certifications: Array.isArray(saved.certifications)
-      ? saved.certifications
-      : defaults.certifications,
-  };
-}
-
-function loadInitialPortfolio() {
+function getAuthHeaders() {
+  const headers = {};
   try {
-    const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
-    if (!raw) return getDefaultPortfolioData();
-    return mergeWithDefaults(JSON.parse(raw));
+    const token = window.sessionStorage.getItem(TOKEN_KEY);
+    if (token) headers.Authorization = `Bearer ${token}`;
   } catch {
-    return getDefaultPortfolioData();
+    // Ignore storage errors
   }
-}
-
-function loadInitialAuth() {
-  try {
-    return window.sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
-  } catch {
-    return false;
-  }
+  return headers;
 }
 
 const PortfolioContext = createContext(null);
 
 export function PortfolioProvider({ children }) {
-  const [data, setData] = useState(loadInitialPortfolio);
-  const [isAuthenticated, setIsAuthenticated] = useState(loadInitialAuth);
+  const [data, setData] = useState(getDefaultPortfolioData);
+  const [loading, setLoading] = useState(true);
+  const [serverConnected, setServerConnected] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
+  const [hasLegacyLocalData, setHasLegacyLocalData] = useState(() => {
+    try {
+      return Boolean(window.localStorage.getItem(LEGACY_LOCALSTORAGE_KEY));
+    } catch {
+      return false;
+    }
+  });
 
-  // Sync changes across open browser tabs automatically
+  // Load live portfolio data & check active server session on mount
   useEffect(() => {
-    const handleStorage = (event) => {
-      if (event.key === PORTFOLIO_STORAGE_KEY) {
-        setData(loadInitialPortfolio());
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const [portfolioRes, authRes] = await Promise.all([
+          fetch('/api/portfolio', { credentials: 'include' }),
+          fetch('/api/auth/me', {
+            credentials: 'include',
+            headers: getAuthHeaders(),
+          }),
+        ]);
+
+        if (!active) return;
+
+        if (portfolioRes.ok) {
+          const serverData = await portfolioRes.json();
+          setData(serverData);
+          setServerConnected(true);
+        }
+
+        if (authRes.ok) {
+          const authJson = await authRes.json();
+          setIsAuthenticated(Boolean(authJson?.ok));
+          setAdminUsername(authJson?.user?.username || '');
+        }
+      } catch {
+        if (active) setServerConnected(false);
+      } finally {
+        if (active) setLoading(false);
       }
+    }
+
+    bootstrap();
+    return () => {
+      active = false;
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const persistData = useCallback((nextData) => {
+  const refreshPortfolio = useCallback(async () => {
     try {
-      window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(nextData));
-      setData(nextData);
-      return { ok: true };
-    } catch (error) {
-      const isQuota =
-        error?.name === 'QuotaExceededError' ||
-        error?.name === 'NS_ERROR_DOM_QUOTA_REACHED';
-      return {
-        ok: false,
-        error: isQuota
-          ? 'Browser localStorage limit reached. Try uploading a smaller PDF (under 2 MB) or removing large embedded files.'
-          : 'Could not save changes to browser localStorage.',
-      };
+      const res = await fetch('/api/portfolio', { credentials: 'include' });
+      if (res.ok) {
+        const serverData = await res.json();
+        setData(serverData);
+        setServerConnected(true);
+      }
+    } catch {
+      setServerConnected(false);
     }
   }, []);
 
   const updateSection = useCallback(
-    (sectionKey, nextValueOrUpdater) => {
+    async (sectionKey, nextValueOrUpdater) => {
       const currentSection = data[sectionKey];
       const nextSection =
         typeof nextValueOrUpdater === 'function'
           ? nextValueOrUpdater(currentSection)
           : nextValueOrUpdater;
-      const nextData = {
-        ...data,
-        [sectionKey]: nextSection,
-      };
-      return persistData(nextData);
+
+      try {
+        const res = await fetch(`/api/portfolio/${encodeURIComponent(sectionKey)}`, {
+          method: 'PUT',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ value: nextSection }),
+        });
+
+        const payload = await res.json().catch(() => null);
+        if (!res.ok) {
+          if (res.status === 401) setIsAuthenticated(false);
+          return {
+            ok: false,
+            error: payload?.error || `Failed to save (${res.status}).`,
+          };
+        }
+
+        if (payload?.data) setData(payload.data);
+        else setData((prev) => ({ ...prev, [sectionKey]: nextSection }));
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error: 'Could not reach the database server. Make sure it is running.',
+        };
+      }
     },
-    [data, persistData]
+    [data]
   );
 
-  const resetAllData = useCallback(() => {
-    const defaults = getDefaultPortfolioData();
+  const uploadResumeFile = useCallback(async (file) => {
     try {
-      window.localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
-      setData(defaults);
-      return { ok: true };
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload/resume', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: formData,
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        if (res.status === 401) setIsAuthenticated(false);
+        return { ok: false, error: payload?.error || 'Resume upload failed.' };
+      }
+      if (payload?.data) setData(payload.data);
+      return { ok: true, profile: payload?.profile };
     } catch {
-      return { ok: false, error: 'Failed to reset saved data.' };
+      return { ok: false, error: 'Could not reach the database server.' };
     }
   }, []);
 
-  const login = useCallback((username, password) => {
-    const matches =
-      username.trim() === ADMIN_CREDENTIALS.username &&
-      password === ADMIN_CREDENTIALS.password;
-    if (matches) {
-      try {
-        window.sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
-      } catch {
-        // Ignore sessionStorage restrictions
+  const restoreDefaultResume = useCallback(async () => {
+    try {
+      const res = await fetch('/api/upload/resume', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        if (res.status === 401) setIsAuthenticated(false);
+        return { ok: false, error: payload?.error || 'Failed to restore resume.' };
+      }
+      if (payload?.data) setData(payload.data);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Could not reach the database server.' };
+    }
+  }, []);
+
+  const uploadPhotoFile = useCallback(async (file) => {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload/photo', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: formData,
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        if (res.status === 401) setIsAuthenticated(false);
+        return { ok: false, error: payload?.error || 'Photo upload failed.' };
+      }
+      if (payload?.data) setData(payload.data);
+      return { ok: true, heroVisual: payload?.profile?.heroVisual || '' };
+    } catch {
+      return { ok: false, error: 'Could not reach the database server.' };
+    }
+  }, []);
+
+  const importLegacyLocalStorage = useCallback(async () => {
+    try {
+      const raw = window.localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
+      if (!raw) return { ok: false, error: 'No browser data found.' };
+      const parsed = JSON.parse(raw);
+      const res = await fetch('/api/portfolio/import', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ data: parsed }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: payload?.error || 'Import failed.' };
+      }
+      if (payload?.data) setData(payload.data);
+      window.localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
+      setHasLegacyLocalData(false);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Failed to import saved browser data.' };
+    }
+  }, []);
+
+  const dismissLegacyNotice = useCallback(() => {
+    setHasLegacyLocalData(false);
+  }, []);
+
+  const resetAllData = useCallback(async () => {
+    try {
+      const res = await fetch('/api/portfolio/reset', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        if (res.status === 401) setIsAuthenticated(false);
+        return { ok: false, error: payload?.error || 'Reset failed.' };
+      }
+      if (payload?.data) setData(payload.data);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Could not reach the database server.' };
+    }
+  }, []);
+
+  const login = useCallback(async (username, password) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.ok) {
+        return {
+          ok: false,
+          error: payload?.error || 'Invalid username or password.',
+        };
+      }
+      if (payload.token) {
+        try {
+          window.sessionStorage.setItem(TOKEN_KEY, payload.token);
+        } catch {
+          // Ignore storage errors
+        }
       }
       setIsAuthenticated(true);
+      setAdminUsername(payload?.user?.username || username.trim());
       return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: 'Database server is unreachable. Start it with "npm start".',
+      };
     }
-    return { ok: false, error: 'Invalid username or password.' };
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     try {
-      window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
     } catch {
-      // Ignore sessionStorage restrictions
+      // Ignore network errors on logout
+    }
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Ignore storage errors
     }
     setIsAuthenticated(false);
+    setAdminUsername('');
   }, []);
 
   return (
     <PortfolioContext.Provider
       value={{
         data,
+        loading,
+        serverConnected,
+        hasLegacyLocalData,
+        importLegacyLocalStorage,
+        dismissLegacyNotice,
+        refreshPortfolio,
         updateSection,
+        uploadResumeFile,
+        restoreDefaultResume,
+        uploadPhotoFile,
         resetAllData,
         isAuthenticated,
+        adminUsername,
         login,
         logout,
       }}

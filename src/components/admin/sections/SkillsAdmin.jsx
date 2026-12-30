@@ -41,7 +41,7 @@ export default function SkillsAdmin({ notify, confirmDelete }) {
       isNew: false,
     });
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editing.title.trim()) {
       notify('Category title is required.', 'error');
@@ -61,7 +61,7 @@ export default function SkillsAdmin({ notify, confirmDelete }) {
       skills: parsedSkills,
     };
 
-    const res = updateSection('skills', (prev) =>
+    const res = await updateSection('skills', (prev) =>
       editing.isNew
         ? [...prev, record]
         : prev.map((item) => (item.id === record.id ? record : item))
@@ -79,8 +79,8 @@ export default function SkillsAdmin({ notify, confirmDelete }) {
     confirmDelete({
       title: `Delete "${cat.title}"?`,
       message: 'This will remove the entire skill category from your portfolio.',
-      onConfirm: () => {
-        const res = updateSection('skills', (prev) =>
+      onConfirm: async () => {
+        const res = await updateSection('skills', (prev) =>
           prev.filter((item) => item.id !== cat.id)
         );
         if (res.ok) notify(`Deleted "${cat.title}".`);

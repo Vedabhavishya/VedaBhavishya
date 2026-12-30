@@ -83,7 +83,7 @@ export default function ProjectsAdmin({ notify, confirmDelete }) {
     });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editing.title.trim() || !editing.shortDescription.trim()) {
       notify('Project title and short description are required.', 'error');
@@ -130,7 +130,7 @@ export default function ProjectsAdmin({ notify, confirmDelete }) {
       hidden: editing.isNew ? false : Boolean(editing.hidden),
     };
 
-    const res = updateSection('projects', (prev) =>
+    const res = await updateSection('projects', (prev) =>
       editing.isNew
         ? [record, ...prev]
         : prev.map((item) => (item.id === record.id ? record : item))
@@ -144,9 +144,9 @@ export default function ProjectsAdmin({ notify, confirmDelete }) {
     }
   };
 
-  const handleToggleHidden = (proj) => {
+  const handleToggleHidden = async (proj) => {
     const nextHidden = !Boolean(proj.hidden);
-    const res = updateSection('projects', (prev) =>
+    const res = await updateSection('projects', (prev) =>
       prev.map((item) =>
         item.id === proj.id ? { ...item, hidden: nextHidden } : item
       )
@@ -166,8 +166,8 @@ export default function ProjectsAdmin({ notify, confirmDelete }) {
     confirmDelete({
       title: `Delete "${proj.shortTitle || proj.title}"?`,
       message: 'This will remove the project card and its details modal from your portfolio.',
-      onConfirm: () => {
-        const res = updateSection('projects', (prev) =>
+      onConfirm: async () => {
+        const res = await updateSection('projects', (prev) =>
           prev.filter((item) => item.id !== proj.id)
         );
         if (res.ok) notify('Project deleted.');

@@ -19,7 +19,7 @@ import {
 const HIGHLIGHT_ICONS = ['Lightbulb', 'BookOpen', 'Layers', 'Rocket'];
 
 export default function ProfileAboutAdmin({ notify }) {
-  const { data, updateSection } = usePortfolio();
+  const { data, updateSection, uploadPhotoFile } = usePortfolio();
 
   const [profileForm, setProfileForm] = useState({
     initials: data.profile.initials,
@@ -46,26 +46,27 @@ export default function ProfileAboutAdmin({ notify }) {
     highlights: data.about.highlights.map((h) => ({ ...h })),
   });
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       notify('Please select an image file (PNG, JPG, or WebP).', 'error');
       return;
     }
-    if (file.size > 1.5 * 1024 * 1024) {
-      notify('Image is too large for localStorage. Please keep it under 1.5 MB.', 'error');
+    if (file.size > 5 * 1024 * 1024) {
+      notify('Image must be under 5 MB.', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setProfileForm((prev) => ({ ...prev, heroVisual: String(reader.result || '') }));
-      notify('Profile photo loaded. Click "Save Profile" to apply.');
-    };
-    reader.readAsDataURL(file);
+    const res = await uploadPhotoFile(file);
+    if (res.ok) {
+      setProfileForm((prev) => ({ ...prev, heroVisual: res.heroVisual }));
+      notify('Profile photo uploaded to server and live immediately!');
+    } else {
+      notify(res.error, 'error');
+    }
   };
 
-  const saveProfile = (e) => {
+  const saveProfile = async (e) => {
     e.preventDefault();
     if (!profileForm.fullName.trim() || !profileForm.tagline.trim() || !profileForm.heroDescription.trim()) {
       notify('Full name, tagline, and hero description cannot be empty.', 'error');
@@ -77,7 +78,7 @@ export default function ProfileAboutAdmin({ notify }) {
       return;
     }
 
-    const res = updateSection('profile', (prev) => ({
+    const res = await updateSection('profile', (prev) => ({
       ...prev,
       initials: profileForm.initials.trim() || prev.initials,
       fullName: profileForm.fullName.trim(),
@@ -95,7 +96,7 @@ export default function ProfileAboutAdmin({ notify }) {
     else notify(res.error, 'error');
   };
 
-  const saveAbout = (e) => {
+  const saveAbout = async (e) => {
     e.preventDefault();
     const paragraphs = aboutForm.paragraphsText
       .split(/\n\s*\n/)
@@ -114,7 +115,7 @@ export default function ProfileAboutAdmin({ notify }) {
       (h) => h.title.trim() && h.description.trim()
     );
 
-    const res = updateSection('about', {
+    const res = await updateSection('about', {
       heading: aboutForm.heading.trim(),
       subtitle: aboutForm.subtitle.trim(),
       paragraphs,
@@ -218,7 +219,7 @@ export default function ProfileAboutAdmin({ notify }) {
 
             <Field
               label="Profile Photo (Optional)"
-              hint="Paste an image URL or upload an image (max 1.5 MB). Leave empty for the default VB geometric frame."
+              hint="Paste an image URL or upload an image (max 5 MB, stored on server). Leave empty for the default VB emblem."
             >
               <div className="space-y-2.5">
                 <Input

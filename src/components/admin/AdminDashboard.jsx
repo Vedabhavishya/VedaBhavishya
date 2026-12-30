@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AlertTriangle,
   Award,
   Briefcase,
   Code2,
+  Database,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -14,6 +14,7 @@ import {
   Mail,
   Menu,
   RotateCcw,
+  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -41,7 +42,15 @@ const SIDEBAR_ITEMS = [
 ];
 
 export default function AdminDashboard() {
-  const { data, logout, resetAllData } = usePortfolio();
+  const {
+    data,
+    logout,
+    resetAllData,
+    serverConnected,
+    hasLegacyLocalData,
+    importLegacyLocalStorage,
+    dismissLegacyNotice,
+  } = usePortfolio();
   const [activeTab, setActiveTab] = useState('profile');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -68,11 +77,11 @@ export default function AdminDashboard() {
       message:
         'This clears your saved localStorage changes (including any uploaded resume PDF) and restores the original portfolio content.',
       confirmLabel: 'Reset All',
-      onConfirm: () => {
-        const res = resetAllData();
+      onConfirm: async () => {
+        const res = await resetAllData();
         if (res.ok) {
           setSectionKey((k) => k + 1);
-          notify('All portfolio content restored to defaults.');
+          notify('All portfolio content restored to defaults in SQLite.');
         } else {
           notify(res.error, 'error');
         }
@@ -164,10 +173,12 @@ export default function AdminDashboard() {
 
       {/* Sidebar Footer: Security note + actions */}
       <div className="space-y-3 border-t border-white/[0.08] p-4">
-        <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-3 text-[11px] leading-relaxed text-amber-100/80">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3 text-[11px] leading-relaxed text-emerald-200/90">
+          <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
           <p>
-            Changes save only in this browser&apos;s <code className="text-amber-200">localStorage</code> (not synced globally).
+            {serverConnected
+              ? 'Connected to SQLite database server. All edits go live for every visitor.'
+              : 'Database server offline. Start with "npm start".'}
           </p>
         </div>
 
@@ -269,6 +280,43 @@ export default function AdminDashboard() {
 
         {/* Active Section Editor */}
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {hasLegacyLocalData && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-400/35 bg-violet-500/10 px-4 py-3 text-xs text-violet-100">
+              <div className="flex items-center gap-2.5">
+                <Upload className="h-4 w-4 shrink-0 text-violet-300" />
+                <p>
+                  Found earlier edits saved in this browser&apos;s{' '}
+                  <code>localStorage</code>. Import them into your SQLite
+                  database?
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await importLegacyLocalStorage();
+                    if (res.ok) {
+                      setSectionKey((k) => k + 1);
+                      notify('Browser edits imported into SQLite database!');
+                    } else {
+                      notify(res.error, 'error');
+                    }
+                  }}
+                  className="rounded-full bg-gradient-to-r from-violet-600 to-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white"
+                >
+                  Import to Database
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissLegacyNotice}
+                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-[#c8c9d8] hover:text-white"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 10 }}

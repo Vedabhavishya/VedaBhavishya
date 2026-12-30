@@ -13,3 +13,9 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local SQLite database & uploaded files (persist on server disk, don't commit)
+server/data/*.sqlite
+server/data/*.tmp
+server/uploads/*
+!server/uploads/.gitkeep

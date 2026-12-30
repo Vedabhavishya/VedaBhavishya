@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, Lock, LogIn } from 'lucide-react';
+import { ArrowLeft, Database, Eye, EyeOff, Lock, LogIn } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import AmbientBackground from '../AmbientBackground';
 
@@ -13,20 +13,22 @@ export default function AdminLogin() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!username.trim() || !password) {
       setError('Please enter both username and password.');
       return;
     }
-    const result = login(username, password);
+    setSubmitting(true);
+    setError('');
+    const result = await login(username, password);
+    setSubmitting(false);
     if (!result.ok) {
       setError(result.error);
-      return;
     }
-    setError('');
   };
 
   return (
@@ -132,20 +134,21 @@ export default function AdminLogin() {
 
             <button
               type="submit"
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-violet-500 to-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_28px_-10px_rgba(124,58,237,0.7)] transition-all hover:opacity-95"
+              disabled={submitting}
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-violet-500 to-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_28px_-10px_rgba(124,58,237,0.7)] transition-all hover:opacity-95 disabled:opacity-65"
             >
               <LogIn className="h-4 w-4" />
-              Sign In
+              {submitting ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
 
-          {/* Honest security note */}
-          <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-3.5 text-[11.5px] leading-relaxed text-amber-100/85">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+          {/* Server database note */}
+          <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-violet-400/20 bg-violet-500/[0.06] p-3.5 text-[11.5px] leading-relaxed text-[#b5b7cc]">
+            <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300" />
             <p>
-              <strong>Personal-use notice:</strong> This is a lightweight
-              frontend-only panel saved in browser <code className="text-amber-200">localStorage</code>.
-              Credentials live in client code and do not provide real server-side security.
+              Protected by your server-side SQLite database with salted password
+              hashing and HttpOnly sessions. Changes save directly to the live
+              database for all visitors.
             </p>
           </div>
 

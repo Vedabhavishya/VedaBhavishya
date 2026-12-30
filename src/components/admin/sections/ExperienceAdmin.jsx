@@ -48,7 +48,7 @@ export default function ExperienceAdmin({ notify, confirmDelete }) {
       isNew: false,
     });
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editing.position.trim() || !editing.organization.trim()) {
       notify('Position and organization are required.', 'error');
@@ -75,7 +75,7 @@ export default function ExperienceAdmin({ notify, confirmDelete }) {
       technologies: commaToArray(editing.technologiesText),
     };
 
-    const res = updateSection('experiences', (prev) =>
+    const res = await updateSection('experiences', (prev) =>
       editing.isNew
         ? [record, ...prev]
         : prev.map((item) => (item.id === record.id ? record : item))
@@ -93,8 +93,8 @@ export default function ExperienceAdmin({ notify, confirmDelete }) {
     confirmDelete({
       title: `Delete "${exp.position}"?`,
       message: `This will remove your role at ${exp.organization} from the timeline.`,
-      onConfirm: () => {
-        const res = updateSection('experiences', (prev) =>
+      onConfirm: async () => {
+        const res = await updateSection('experiences', (prev) =>
           prev.filter((item) => item.id !== exp.id)
         );
         if (res.ok) notify('Experience deleted.');

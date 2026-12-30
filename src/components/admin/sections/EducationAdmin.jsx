@@ -39,7 +39,7 @@ export default function EducationAdmin({ notify, confirmDelete }) {
       isNew: false,
     });
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editing.degree.trim() || !editing.institution.trim() || !editing.score.trim()) {
       notify('Degree, institution, and score are required.', 'error');
@@ -56,7 +56,7 @@ export default function EducationAdmin({ notify, confirmDelete }) {
       highlight: editing.highlight.trim() || 'Academic Qualification',
     };
 
-    const res = updateSection('education', (prev) =>
+    const res = await updateSection('education', (prev) =>
       editing.isNew
         ? [record, ...prev]
         : prev.map((item) => (item.id === record.id ? record : item))
@@ -74,8 +74,8 @@ export default function EducationAdmin({ notify, confirmDelete }) {
     confirmDelete({
       title: `Delete "${edu.degree}"?`,
       message: `This will remove ${edu.institution} from your academic timeline.`,
-      onConfirm: () => {
-        const res = updateSection('education', (prev) =>
+      onConfirm: async () => {
+        const res = await updateSection('education', (prev) =>
           prev.filter((item) => item.id !== edu.id)
         );
         if (res.ok) notify('Education entry deleted.');

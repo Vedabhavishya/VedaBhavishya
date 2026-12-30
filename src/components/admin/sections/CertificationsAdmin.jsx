@@ -37,7 +37,7 @@ export default function CertificationsAdmin({ notify, confirmDelete }) {
   const [dragIndex, setDragIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
 
-  const reorderCertifications = (fromIndex, toIndex) => {
+  const reorderCertifications = async (fromIndex, toIndex) => {
     if (
       fromIndex === null ||
       toIndex === null ||
@@ -50,7 +50,7 @@ export default function CertificationsAdmin({ notify, confirmDelete }) {
     const next = [...data.certifications];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
-    const res = updateSection('certifications', next);
+    const res = await updateSection('certifications', next);
     if (res.ok) notify('Certification order updated.');
     else notify(res.error, 'error');
   };
@@ -70,7 +70,7 @@ export default function CertificationsAdmin({ notify, confirmDelete }) {
       isNew: false,
     });
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editing.title.trim() || !editing.issuer.trim()) {
       notify('Certification title and issuer are required.', 'error');
@@ -90,7 +90,7 @@ export default function CertificationsAdmin({ notify, confirmDelete }) {
       certificateUrl: editing.certificateUrl.trim(),
     };
 
-    const res = updateSection('certifications', (prev) =>
+    const res = await updateSection('certifications', (prev) =>
       editing.isNew
         ? [...prev, record]
         : prev.map((item) => (item.id === record.id ? record : item))
@@ -110,8 +110,8 @@ export default function CertificationsAdmin({ notify, confirmDelete }) {
     confirmDelete({
       title: `Delete "${cert.title}"?`,
       message: `This will remove the ${cert.issuer} certification from your portfolio.`,
-      onConfirm: () => {
-        const res = updateSection('certifications', (prev) =>
+      onConfirm: async () => {
+        const res = await updateSection('certifications', (prev) =>
           prev.filter((item) => item.id !== cert.id)
         );
         if (res.ok) notify('Certification deleted.');

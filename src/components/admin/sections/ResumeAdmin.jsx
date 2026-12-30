@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { Download, FileText, RotateCcw, Upload } from 'lucide-react';
-import { PROFILE as DEFAULT_PROFILE } from '../../../data/portfolio';
 import { usePortfolio } from '../../../context/PortfolioContext';
 import { DangerButton, SecondaryButton, SectionCard } from '../AdminUI';
 
-const MAX_PDF_BYTES = 2.5 * 1024 * 1024; // 2.5 MB practical localStorage limit
+const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB server upload limit
 
 function formatBytes(bytes) {
   if (!bytes) return '';
@@ -16,12 +15,14 @@ function formatBytes(bytes) {
 export default function ResumeAdmin({ notify, confirmDelete }) {
   const {
     data: { profile },
-    updateSection,
+    uploadResumeFile,
+    restoreDefaultResume,
   } = usePortfolio();
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
-  const processFile = (file) => {
+  const processFile = async (file) => {
     if (!file) return;
     const isPdf =
       file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
@@ -30,51 +31,30 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
       return;
     }
     if (file.size > MAX_PDF_BYTES) {
-      notify(
-        'PDF is larger than 2.5 MB. Browser localStorage has limited quota (~5 MB total) — please upload a compressed PDF under 2.5 MB.',
-        'error'
-      );
+      notify('PDF must be under 10 MB.', 'error');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onerror = () => {
-      notify('Failed to read the selected PDF file.', 'error');
-    };
-    reader.onload = () => {
-      const dataUrl = String(reader.result || '');
-      const res = updateSection('profile', (prev) => ({
-        ...prev,
-        resumeUrl: dataUrl,
-        resumeFileName: file.name,
-        resumeIsCustom: true,
-        resumeUpdatedAt: new Date().toISOString(),
-        resumeSize: file.size,
-      }));
-      if (res.ok) {
-        notify(`Resume replaced with "${file.name}". Public Download Resume buttons updated.`);
-      } else {
-        notify(res.error, 'error');
-      }
-      if (inputRef.current) inputRef.current.value = '';
-    };
-    reader.readAsDataURL(file);
+    setUploading(true);
+    const res = await uploadResumeFile(file);
+    setUploading(false);
+
+    if (res.ok) {
+      notify(`Resume uploaded as "${file.name}". Live for every visitor immediately!`);
+    } else {
+      notify(res.error, 'error');
+    }
+    if (inputRef.current) inputRef.current.value = '';
   };
 
   const handleRestoreDefault = () => {
     confirmDelete({
       title: 'Restore default resume?',
-      message: 'This will remove the uploaded PDF from localStorage and revert to the default bundled resume PDF.',
+      message:
+        'This will delete the uploaded PDF from the server and revert to the default bundled resume PDF.',
       confirmLabel: 'Restore Default',
-      onConfirm: () => {
-        const res = updateSection('profile', (prev) => ({
-          ...prev,
-          resumeUrl: DEFAULT_PROFILE.resumeUrl,
-          resumeFileName: DEFAULT_PROFILE.resumeFileName,
-          resumeIsCustom: false,
-          resumeUpdatedAt: '',
-          resumeSize: 0,
-        }));
+      onConfirm: async () => {
+        const res = await restoreDefaultResume();
         if (res.ok) notify('Restored default resume PDF.');
         else notify(res.error, 'error');
       },
@@ -84,7 +64,7 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
   return (
     <SectionCard
       title="Resume Management"
-      subtitle="Upload a PDF to immediately replace the file used by every Download Resume button on your portfolio."
+      subtitle="Upload a PDF to the server to immediately replace every Download Resume button for all visitors."
     >
       {/* Current Resume Card */}
       <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-white/[0.09] bg-white/[0.025] p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -104,7 +84,7 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
                     : 'border border-white/12 bg-white/[0.04] text-[#b4b5c9]'
                 }`}
               >
-                {profile.resumeIsCustom ? 'Uploaded (localStorage)' : 'Default bundled PDF'}
+                {profile.resumeIsCustom ? 'Stored on server' : 'Default bundled PDF'}
               </span>
             </div>
             <p className="mt-1 text-xs text-[#8f91a8]">
@@ -144,8 +124,7 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          processFile(file);
+          processFile(e.dataTransfer.files?.[0]);
         }}
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
           dragging
@@ -160,7 +139,7 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
           Drop your resume PDF here, or click to browse
         </p>
         <p className="mt-1 text-xs text-[#888aa1]">
-          PDF only • Recommended under 2.5 MB (saved in this browser&apos;s localStorage)
+          PDF only • Up to 10 MB • Saved on your server &amp; updated for every visitor
         </p>
 
         <input
@@ -171,11 +150,12 @@ export default function ResumeAdmin({ notify, confirmDelete }) {
           className="hidden"
         />
         <SecondaryButton
+          disabled={uploading}
           className="mt-4"
           onClick={() => inputRef.current?.click()}
         >
           <Upload className="h-3.5 w-3.5" />
-          Choose PDF File
+          {uploading ? 'Uploading...' : 'Choose PDF File'}
         </SecondaryButton>
       </div>
     </SectionCard>

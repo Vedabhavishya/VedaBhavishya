@@ -19,14 +19,14 @@ export default function ContactAdmin({ notify }) {
     contactFormEndpoint: profile.contactFormEndpoint || '',
   });
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!form.email.trim()) {
       notify('Email address cannot be empty.', 'error');
       return;
     }
 
-    const res = updateSection('profile', (prev) => ({
+    const res = await updateSection('profile', (prev) => ({
       ...prev,
       contactFormEndpoint: form.contactFormEndpoint.trim(),
       socials: {

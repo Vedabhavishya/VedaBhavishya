@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="url(#vb-bg)"/>
+  <!-- Centered, bold, clearly separated VB monogram -->
+  <g transform="translate(-1.5, 0)">
+    <path
+      d="M11 18H18.2L23.2 38L28.2 18H35L26.8 46H19.6L11 18Z"
+      fill="#FFFFFF"
+    />
+    <path
+      d="M38.5 18H48.5C53.2 18 55.8 20.6 55.8 24.8C55.8 27.6 54.3 29.7 51.6 30.8C54.9 31.8 56.8 34.2 56.8 37.8C56.8 42.9 53.3 46 48.5 46H38.5V18ZM44.5 28.8H47.6C49.5 28.8 50.4 27.7 50.4 25.8C50.4 24 49.5 23 47.6 23H44.5V28.8ZM44.5 41H48C50.2 41 51.2 39.8 51.2 37.5C51.2 35.3 50.2 34 48 34H44.5V41Z"
+      fill="#EDE9FE"
+    />
+  </g>
+  <defs>
+    <linearGradient id="vb-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6D28D9"/>
+      <stop offset="1" stop-color="#1E1B4B"/>
+    </linearGradient>
+  </defs>
+</svg>

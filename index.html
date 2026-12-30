@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <title>Veda Bhavishya Gudivaka | Developer, AI/ML &amp; Data Portfolio</title>
+    <meta
+      name="description"
+      content="Personal portfolio of Veda Bhavishya Gudivaka — B.Tech AI &amp; ML student (CGPA 9.56) exploring Full Stack Development, AI/ML, Data Analytics, and Software Engineering."
+    />
+    <meta name="author" content="Veda Bhavishya Gudivaka" />
+    <meta property="og:title" content="Veda Bhavishya Gudivaka — Technology Portfolio" />
+    <meta
+      property="og:description"
+      content="Building Technology. Solving Problems. Creating Impact. Explore projects, internships, skills, and certifications."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#08080d" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('vb_theme_v1');
+          if (t === 'light') {
+            document.documentElement.dataset.theme = 'light';
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.dataset.theme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#08080d] text-[#f1f1f5] antialiased selection:bg-violet-500/30 selection:text-violet-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

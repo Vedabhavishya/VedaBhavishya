@@ -13,9 +13,21 @@ import {
 import { usePortfolio } from '../context/PortfolioContext';
 import SectionHeader from './SectionHeader';
 
+const COUNTRY_CODES = [
+  { code: '+91', label: 'IN +91' },
+  { code: '+1', label: 'US/CA +1' },
+  { code: '+44', label: 'UK +44' },
+  { code: '+61', label: 'AU +61' },
+  { code: '+971', label: 'AE +971' },
+  { code: '+65', label: 'SG +65' },
+  { code: '+49', label: 'DE +49' },
+  { code: '+81', label: 'JP +81' },
+];
+
 const INITIAL_FORM = {
   fullName: '',
   email: '',
+  countryCode: '+91',
   phone: '',
   subject: '',
   message: '',
@@ -47,9 +59,8 @@ export default function Contact() {
     }
 
     if (form.phone.trim()) {
-      const digitsOnly = form.phone.replace(/\D/g, '');
-      if (digitsOnly.length < 7 || digitsOnly.length > 15) {
-        next.phone = 'Please enter a valid mobile number (7–15 digits).';
+      if (!/^\d{10}$/.test(form.phone.trim())) {
+        next.phone = 'Please enter a valid 10-digit mobile number.';
       }
     }
 
@@ -68,7 +79,9 @@ export default function Contact() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    const nextValue =
+      name === 'phone' ? value.replace(/\D/g, '').slice(0, 10) : value;
+    setForm((prev) => ({ ...prev, [name]: nextValue }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -78,9 +91,13 @@ export default function Contact() {
     }
   };
 
+  const formattedPhone = form.phone.trim()
+    ? `${form.countryCode} ${form.phone.trim()}`
+    : '';
+
   const buildMailtoHref = () => {
     const subject = encodeURIComponent(form.subject || 'Portfolio Inquiry');
-    const phoneLine = form.phone.trim() ? `\nMobile: ${form.phone.trim()}` : '';
+    const phoneLine = formattedPhone ? `\nMobile: ${formattedPhone}` : '';
     const body = encodeURIComponent(
       `Name: ${form.fullName}\nEmail: ${form.email}${phoneLine}\n\n${form.message}`
     );
@@ -138,7 +155,7 @@ export default function Contact() {
             from_name: `${PROFILE.fullName} Portfolio`,
             name: form.fullName.trim(),
             email: form.email.trim(),
-            phone: form.phone.trim() || 'Not provided',
+            phone: formattedPhone || 'Not provided',
             subject: `[Portfolio] ${form.subject.trim()}`,
             message: form.message.trim(),
           }
@@ -146,14 +163,14 @@ export default function Contact() {
           ? {
               name: form.fullName.trim(),
               email: form.email.trim(),
-              phone: form.phone.trim() || 'Not provided',
+              phone: formattedPhone || 'Not provided',
               subject: form.subject.trim(),
               message: form.message.trim(),
             }
           : {
               name: form.fullName.trim(),
               email: form.email.trim(),
-              phone: form.phone.trim() || 'Not provided',
+              phone: formattedPhone || 'Not provided',
               _replyto: form.email.trim(),
               _subject: `[Portfolio] ${form.subject.trim()}`,
               subject: form.subject.trim(),
@@ -392,17 +409,34 @@ export default function Contact() {
                   >
                     Mobile Number
                   </label>
-                  <input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    value={form.phone}
-                    onChange={handleChange}
-                    placeholder="+91 98765 43210"
-                    aria-invalid={Boolean(errors.phone)}
-                    className={inputClass('phone')}
-                  />
+                  <div className="flex gap-2">
+                    <select
+                      name="countryCode"
+                      aria-label="Country code"
+                      value={form.countryCode}
+                      onChange={handleChange}
+                      className="w-[106px] shrink-0 rounded-xl border border-white/10 bg-[#0b0c15] px-2.5 py-3 text-[14px] text-white transition-colors focus:border-violet-400/70 focus:outline-none"
+                    >
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      value={form.phone}
+                      onChange={handleChange}
+                      placeholder="9876543210"
+                      aria-invalid={Boolean(errors.phone)}
+                      className={inputClass('phone')}
+                    />
+                  </div>
                   {errors.phone && (
                     <p className="mt-1.5 text-xs text-rose-300">{errors.phone}</p>
                   )}

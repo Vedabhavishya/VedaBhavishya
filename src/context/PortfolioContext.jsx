@@ -346,6 +346,13 @@ export function PortfolioProvider({ children }) {
       });
       const payload = await res.json().catch(() => null);
       if (!res.ok || !payload?.ok) {
+        if (res.status === 404) {
+          return {
+            ok: false,
+            error:
+              'Backend database server is not deployed on this host (POST /api/auth/login returned 404). Host this repo on Render/Railway (npm start) to enable live login & saving.',
+          };
+        }
         return {
           ok: false,
           error: payload?.error || 'Invalid username or password.',

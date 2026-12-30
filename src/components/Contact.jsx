@@ -29,6 +29,7 @@ export default function Contact() {
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | submitting | success | error | unconfigured
   const [feedback, setFeedback] = useState('');
+  const [slowSubmit, setSlowSubmit] = useState(false);
 
   const validate = () => {
     const next = {};
@@ -116,6 +117,8 @@ export default function Contact() {
 
     setStatus('submitting');
     setFeedback('');
+    setSlowSubmit(false);
+    const slowTimer = setTimeout(() => setSlowSubmit(true), 2500);
 
     try {
       const payload = hasCustomEndpoint
@@ -139,7 +142,7 @@ export default function Contact() {
           };
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       let response;
       try {
@@ -182,10 +185,13 @@ export default function Contact() {
       setStatus('error');
       setFeedback(
         err?.name === 'AbortError'
-          ? 'The email service took too long to respond (timed out after 12s). Please try again, switch to a Formspree endpoint in Admin Panel, or use the email button below.'
+          ? 'The email service took too long to respond (timed out after 25s). Please try again, switch to a Formspree endpoint in Admin Panel, or use the email button below.'
           : err?.message ||
               'Something went wrong while sending your message. Please try again or reach out via email directly.'
       );
+    } finally {
+      clearTimeout(slowTimer);
+      setSlowSubmit(false);
     }
   };
 
@@ -464,7 +470,7 @@ export default function Contact() {
                   {status === 'submitting' ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Sending...
+                      {slowSubmit ? 'Delivering email...' : 'Sending...'}
                     </>
                   ) : (
                     <>
